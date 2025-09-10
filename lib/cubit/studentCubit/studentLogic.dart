@@ -1,7 +1,7 @@
 
 abstract class StudentState{}
 
-class InitStudent extends StudentState{}
+class po extends StudentState{}
 
 class CreateStudent extends StudentState{}
 
