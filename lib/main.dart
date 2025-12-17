@@ -1,20 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:untitled/screens/studentLogin.dart';
-import 'package:untitled/screens/studentScreens/studentHome.dart';
-import 'package:sqflite/sqflite.dart';
-import 'cubit/studentCubit/studentState.dart';
-import 'dart project/counterapp.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart project/home_firebase.dart';
 
-
-
-
-
-import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:untitled/cubit/studentCubit/studentLogic.dart'; // Adjust path as needed
-// Import your StudentManagementScreen file
-
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(MyApp());
 }
 
@@ -22,16 +13,18 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Firebase ',
       debugShowCheckedModeBanner: false,
-      title: 'Student Management App',
       theme: ThemeData(
-        primarySwatch: Colors.blue,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
+        primarySwatch: Colors.deepPurple,
+        scaffoldBackgroundColor: Colors.grey.shade100,
+        appBarTheme: AppBarTheme(
+          elevation: 4,
+          backgroundColor: Colors.deepPurple,
+          titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
       ),
-      home: BlocProvider(
-        create: (context) => StudentLogic(),
-        child: StudentManagementScreen(),
-      ),
+      home: HomeScreen(),
     );
   }
 }

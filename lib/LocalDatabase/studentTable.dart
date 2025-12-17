@@ -6,20 +6,28 @@ class StudentTable {
   createTable() async {
     db = await openDatabase(
       "u.db",
-      version: 1,
+      version: 2, // زودنا الـ version عشان يقرأ onUpgrade
       onCreate: (d, i) async {
         await d.execute(
-          "CREATE TABLE student (id INTEGER PRIMARY KEY, email TEXT, password TEXT, age INTEGER, grade TEXT, subject TEXT,gender TEXT)",
+          "CREATE TABLE student (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password TEXT, age INTEGER, grade TEXT, subject TEXT, gender TEXT)",
         );
         print("table student created");
       },
       onOpen: (n) {
         print("database opened");
       },
+      onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          // لو الجدول قديم ومفيهوش name نضيفه
+          await d.execute("ALTER TABLE student ADD COLUMN name TEXT");
+          print("Column name added");
+        }
+      },
     );
   }
 
   insertUser({
+    required String name,
     required String email,
     required String password,
     required int age,
@@ -29,8 +37,8 @@ class StudentTable {
   }) async {
     await db.transaction((txt) async {
       await txt.rawInsert(
-        "INSERT INTO student ( email, password, age, grade, subject,gender) VALUES (?, ?, ?, ?, ?, ?)",
-        [ email, password, age, grade, subject,gender],
+        "INSERT INTO student (name, email, password, age, grade, subject, gender) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [name, email, password, age, grade, subject, gender],
       ).then((i) {
         print("Inserted Row $i");
       }).catchError((e) {
@@ -39,10 +47,29 @@ class StudentTable {
     });
   }
 
-  updateStudent({required String newPassword, required int userid}) async {
-    await db.rawUpdate(
-      "UPDATE student SET password = ? WHERE id = ?",
-      [newPassword, userid],
+  updateStudent({
+    required int userid,
+    String? newName,
+    String? newEmail,
+    String? newPassword,
+    int? newAge,
+    String? newGrade,
+    String? newSubject,
+    String? newGender,
+  }) async {
+    await db.update(
+      "student",
+      {
+        if (newName != null) "name": newName,
+        if (newEmail != null) "email": newEmail,
+        if (newPassword != null) "password": newPassword,
+        if (newAge != null) "age": newAge,
+        if (newGrade != null) "grade": newGrade,
+        if (newSubject != null) "subject": newSubject,
+        if (newGender != null) "gender": newGender,
+      },
+      where: "id = ?",
+      whereArgs: [userid],
     ).then((i) {
       print("Updated Row $i");
     }).catchError((e) {
@@ -69,4 +96,5 @@ class StudentTable {
     });
   }
 }
+
 

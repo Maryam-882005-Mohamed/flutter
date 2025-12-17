@@ -1,210 +1,175 @@
 import 'package:flutter/material.dart';
 import '../../LocalDatabase/studentTable.dart';
-import 'student_table.dart'; // Import StudentTable
+import 'student_table.dart';
 
-class StudentUI extends StatefulWidget {
+class StudentScreen extends StatefulWidget {
   @override
-  _StudentUIState createState() => _StudentUIState();
+  _StudentScreenState createState() => _StudentScreenState();
 }
 
-class _StudentUIState extends State<StudentUI> {
+class _StudentScreenState extends State<StudentScreen> {
   final StudentTable studentTable = StudentTable();
-
-  // Controllers
-  final TextEditingController emailCtrl = TextEditingController();
-  final TextEditingController passwordCtrl = TextEditingController();
-  final TextEditingController ageCtrl = TextEditingController();
-  final TextEditingController gradeCtrl = TextEditingController();
-  final TextEditingController subjectCtrl = TextEditingController();
-  final TextEditingController idCtrl = TextEditingController();
-  final TextEditingController newPassCtrl = TextEditingController();
-
-  // For password visibility toggle
-  bool _obscurePassword = true;
-
-  // Gender selection
-  String? selectedGender;
+  List<Map<String, dynamic>> students = [];
 
   @override
   void initState() {
     super.initState();
-    studentTable.createTable();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    await studentTable.createTable();
+    final data = await studentTable.db.rawQuery("SELECT * FROM student");
+    setState(() {
+      students = List<Map<String, dynamic>>.from(data);
+    });
+  }
+
+  // Insert Dialog
+  void _insertStudent() {
+    final emailController = TextEditingController();
+    final nameController = TextEditingController();
+    final passwordController = TextEditingController();
+    final ageController = TextEditingController();
+    final gradeController = TextEditingController();
+    final subjectController = TextEditingController();
+    final genderController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text("Add Student"),
+        content: SingleChildScrollView(
+          child: Column(
+            children: [
+              TextField(controller: emailController, decoration: InputDecoration(labelText: "Email")),
+              TextField(controller: passwordController, decoration: InputDecoration(labelText: "Password")),
+              TextField(controller: ageController, decoration: InputDecoration(labelText: "Age"), keyboardType: TextInputType.number),
+              TextField(controller: gradeController, decoration: InputDecoration(labelText: "Grade")),
+              TextField(controller: subjectController, decoration: InputDecoration(labelText: "Subject")),
+              TextField(controller: nameController, decoration: InputDecoration(labelText: "Name")),
+              TextField(controller: genderController, decoration: InputDecoration(labelText: "Gender")),
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () async {
+              await studentTable.insertUser(
+                name: nameController.text,
+                email: emailController.text,
+                password: passwordController.text,
+                age: int.tryParse(ageController.text) ?? 0,
+                grade: gradeController.text,
+                subject: subjectController.text,
+                gender: genderController.text,
+              );
+              Navigator.pop(context);
+              _loadData();
+            },
+            child: Text("Save"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Update Dialog
+  void _updateStudent(Map student) {
+    final passwordController = TextEditingController(text: student['password']);
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text("Update Password"),
+        content: TextField(
+          controller: passwordController,
+          decoration: InputDecoration(labelText: "New Password"),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () async {
+              await studentTable.updateStudent(
+                newPassword: passwordController.text,
+                userid: student['id'],
+              );
+              Navigator.pop(context);
+              _loadData();
+            },
+            child: Text("Update"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Show Student Details
+  void _showStudentDetails(Map student) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text("Student Details"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text("ID: ${student['id']}"),
+            Text("Email: ${student['email']}"),
+            Text("Password: ${student['password']}"),
+            Text("Age: ${student['age']}"),
+            Text("Grade: ${student['grade']}"),
+            Text("Subject: ${student['subject']}"),
+            Text("Gender: ${student['gender']}"),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text("Close"))
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text("Student Register"),
-        centerTitle: true,
-        backgroundColor: Colors.red,
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Insert Section
-            Text("Add Student", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-
-            TextField(
-              controller: emailCtrl,
-              decoration: InputDecoration(
-                labelText: "Email",
-                prefixIcon: Icon(Icons.email),
+      appBar: AppBar(title: Text("Student Manager")),
+      body: students.isEmpty
+          ? Center(child: Text("No Students Found"))
+          : ListView.builder(
+        itemCount: students.length,
+        itemBuilder: (context, index) {
+          final student = students[index];
+          return ListTile(
+            leading: GestureDetector(
+              onTap: () => _showStudentDetails(student),
+              child: CircleAvatar(
+                child: Text("${student['id']}"),
               ),
             ),
-
-            TextField(
-              controller: passwordCtrl,
-              obscureText: _obscurePassword,
-              decoration: InputDecoration(
-                labelText: "Password",
-                prefixIcon: Icon(Icons.lock),
-                suffixIcon: IconButton(
-                  icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
+            title: Text(student['email']),
+            subtitle: Text("Grade: ${student['grade']}"),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.edit, color: Colors.blue),
+                  onPressed: () => _updateStudent(student),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete, color: Colors.red),
+                  onPressed: () async {
+                    await studentTable.deleteStudent(user_id: student['id']);
+                    _loadData();
                   },
                 ),
-              ),
+              ],
             ),
-
-            TextField(
-              controller: ageCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: "Age",
-                prefixIcon: Icon(Icons.cake),
-              ),
-            ),
-
-            TextField(
-              controller: gradeCtrl,
-              decoration: InputDecoration(
-                labelText: "Grade",
-                prefixIcon: Icon(Icons.grade),
-              ),
-            ),
-
-            TextField(
-              controller: subjectCtrl,
-              decoration: InputDecoration(
-                labelText: "Subject",
-                prefixIcon: Icon(Icons.book),
-              ),
-            ),
-
-            // Gender Dropdown
-            SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: selectedGender,
-              decoration: InputDecoration(
-                labelText: "Gender",
-                prefixIcon: Icon(Icons.person),
-                border: OutlineInputBorder(),
-              ),
-              items: ["Male", "Female"].map((gender) {
-                return DropdownMenuItem<String>(
-                  value: gender,
-                  child: Text(gender),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  selectedGender = value;
-                });
-              },
-            ),
-
-            SizedBox(height: 10),
-            ElevatedButton(
-              onPressed: () {
-                if (selectedGender == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Please select gender")),
-                  );
-                  return;
-                }
-
-                studentTable.insertUser(
-                  email: emailCtrl.text,
-                  password: passwordCtrl.text,
-                  age: int.parse(ageCtrl.text),
-                  grade: gradeCtrl.text,
-                  subject: subjectCtrl.text,
-                  gender: selectedGender!,
-                );
-              },
-              child: Text("Insert Student"),
-            ),
-
-            Divider(height: 30),
-
-            // Update Section
-            Text("Update Password", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            TextField(
-              controller: idCtrl,
-              decoration: InputDecoration(
-                labelText: "Student ID",
-                prefixIcon: Icon(Icons.perm_identity),
-              ),
-            ),
-            TextField(
-              controller: newPassCtrl,
-              decoration: InputDecoration(
-                labelText: "New Password",
-                prefixIcon: Icon(Icons.lock_reset),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                studentTable.updateStudent(
-                  newPassword: newPassCtrl.text,
-                  userid: int.parse(idCtrl.text),
-                );
-              },
-              child: Text("Update Password"),
-            ),
-
-            Divider(height: 30),
-
-            // Delete Section
-            Text("Delete Student", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            TextField(
-              controller: idCtrl,
-              decoration: InputDecoration(
-                labelText: "Student ID",
-                prefixIcon: Icon(Icons.delete),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                studentTable.deleteStudent(user_id: int.parse(idCtrl.text));
-              },
-              child: Text("Delete Student"),
-            ),
-
-            Divider(height: 30),
-
-            // Show Section
-            Text("Show Students", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ElevatedButton(
-              onPressed: () {
-                studentTable.showStudents();
-              },
-              child: Text("Show All Students"),
-            ),
-          ],
-        ),
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _insertStudent,
+        child: Icon(Icons.add),
       ),
     );
   }
 }
-
-
-
-
-

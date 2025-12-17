@@ -1,7 +1,7 @@
 
 abstract class StudentState{}
 
-class po extends StudentState{}
+class InitStudent extends StudentState{}
 
 class CreateStudent extends StudentState{}
 
@@ -12,4 +12,7 @@ class UpdateStudent extends StudentState{}
 class DeleteStudent extends StudentState{}
 
 class ShowStudent extends StudentState{}
+
+
+
 
